@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Crew - Dapur Jinne</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Open Sans', sans-serif; }
+        body { height: 100vh; display: flex; flex-direction: column; background: linear-gradient(135deg, #E3F2FD 0%, #E1BEE7 50%, #FFEBEE 100%); }
+        header { text-align: center; padding: 20px; display: flex; align-items: center; justify-content: center; width: 100%; }
+        header h1 { font-size: 22px; font-weight: 700; color: #333; margin-left: 10px; }
+        .attendance-card { background: #fff; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; width: 95%; max-width: 400px; margin: auto; position: relative; }
+        .datetime { margin-bottom: 10px; }
+        .datetime h2 { font-size: 42px; font-weight: 800; color: #333; }
+        .timezone-badge { display: inline-block; background: #e0e0e0; color: #555; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; margin-top: 5px;}
+        .video-container { width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: #eee; margin: 15px 0; border: 2px solid #ddd; position: relative;}
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        .input-field { display: flex; align-items: center; border: 1px solid #ccc; border-radius: 8px; padding: 10px; margin-bottom: 10px; background: #fdfdfd; }
+        .input-field i { color: #888; margin-right: 10px; }
+        .input-field input { border: none; flex: 1; outline: none; background: transparent; }
+        button { border: none; border-radius: 10px; padding: 15px; width: 100%; font-weight: 700; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background 0.3s;}
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-masuk { background: #FFC107; color: #000; }
+        .btn-pulang { background: #333; color: #fff; }
+        .status-area { margin-top: 15px; padding: 10px; border-radius: 8px; font-size: 14px; display: none; text-align: left;}
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb;}
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb;}
+        .info { background: #e2e3e5; color: #383d41; border: 1px solid #d6d8db;}
+        canvas { display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="background:#FFC107; padding:8px; border-radius:50%; width:45px; height:45px; display:flex; align-items:center; justify-content:center;">🥖</div>
+    <h1>DAPUR JINNE</h1>
+</header>
+
+<div class="attendance-card">
+    <div class="datetime">
+        <h2 id="clock">00:00:00</h2>
+        <span class="timezone-badge">WITA (Makassar/Mamuju)</span>
+        <p id="date">Memuat...</p>
+    </div>
+
+    <div class="video-container">
+        <video id="kamera" autoplay playsinline></video>
+    </div>
+
+    <div class="input-container">
+        <div class="input-field">
+            <i class="fas fa-user"></i>
+            <input type="text" id="namaCrew" placeholder="Nama Lengkap Crew">
+        </div>
+        <div class="input-field">
+            <i class="fas fa-tag"></i>
+            <input type="text" id="idCrew" placeholder="ID Crew / Shift">
+        </div>
+    </div>
+
+    <button id="btnMasuk" class="btn-masuk" onclick="process('Masuk')"><i class="fas fa-sign-in-alt"></i> ABSEN MASUK</button>
+    <button id="btnPulang" class="btn-pulang" onclick="process('Pulang')"><i class="fas fa-sign-out-alt"></i> ABSEN PULANG</button>
+
+    <div id="status" class="status-area"></div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxgO5NgXXGkMJB1btBY0HZmr3NGrkUiZC9pye1hkX9t-vv5NkrGE76y6KvCxhOJkPXSfg/exec'; 
+    const video = document.getElementById('kamera');
+    const canvas = document.getElementById('canvas');
+    const btnMasuk = document.getElementById('btnMasuk');
+    const btnPulang = document.getElementById('btnPulang');
+    const status = document.getElementById('status');
+
+    // Mengatur Waktu Spesifik ke WITA (Asia/Makassar)
+    function updateClock() {
+        const now = new Date();
+        const optionsTime = { timeZone: 'Asia/Makassar', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' };
+        const optionsDate = { timeZone: 'Asia/Makassar', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        
+        document.getElementById('clock').innerText = now.toLocaleTimeString('id-ID', optionsTime);
+        document.getElementById('date').innerText = now.toLocaleDateString('id-ID', optionsDate);
+    }
+    setInterval(updateClock, 1000);
+    updateClock(); // Inisialisasi awal
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }).then(s => video.srcObject = s).catch(e => {
+        showStatus("Kamera tidak dapat diakses. Mohon izinkan akses kamera.", "error");
+    });
+
+    function showStatus(message, type) {
+        status.className = "status-area " + type;
+        status.innerHTML = message;
+        status.style.display = "block";
+    }
+
+    function process(tipe) {
+        const nama = document.getElementById('namaCrew').value;
+        const id = document.getElementById('idCrew').value;
+
+        if(!nama || !id) { 
+            alert("Harap isi Nama dan ID Crew!"); 
+            return; 
+        }
+        
+        // Kunci tombol saat memproses
+        btnMasuk.disabled = true;
+        btnPulang.disabled = true;
+        
+        showStatus("<i class='fas fa-spinner fa-spin'></i> Mencari lokasi dan mengambil foto...", "info");
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(pos => {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                const acc = pos.coords.accuracy;
+
+                // Mengambil waktu WITA saat absen ditekan
+                const waktuAbsen = new Date().toLocaleTimeString('id-ID', { timeZone: 'Asia/Makassar', hour12: false });
+
+                const ctx = canvas.getContext('2d');
+                canvas.width = video.videoWidth; 
+                canvas.height = video.videoHeight;
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(video, 0, 0);
+                const foto = canvas.toDataURL('image/jpeg', 0.5);
+
+                const lokasiText = `Lat: ${lat.toFixed(5)}, Lon: ${lon.toFixed(5)} (Akurasi: ${Math.round(acc)}m)`;
+
+                showStatus(`<i class='fas fa-upload'></i> Mengirim data...<br><small>Waktu: ${waktuAbsen} WITA<br>Lokasi: ${lokasiText}</small>`, "info");
+
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ 
+                        nama: nama, 
+                        id: id, 
+                        tipe: tipe, 
+                        jarak: lokasiText, 
+                        foto: foto,
+                        waktu: waktuAbsen // Kirim waktu spesifik ke server
+                    })
+                }).then(() => {
+                    showStatus(`<i class='fas fa-check-circle'></i> Absen <b>${tipe}</b> Berhasil!<br>Tercatat pada: ${waktuAbsen} WITA`, "success");
+                    document.getElementById('namaCrew').value = "";
+                    document.getElementById('idCrew').value = "";
+                }).catch(err => {
+                    showStatus("<i class='fas fa-exclamation-triangle'></i> Gagal mengirim data. Periksa koneksi internet.", "error");
+                }).finally(() => {
+                    btnMasuk.disabled = false;
+                    btnPulang.disabled = false;
+                });
+            }, err => {
+                let errMsg = "Gagal mendapatkan lokasi GPS.";
+                if (err.code == 1) errMsg = "Akses lokasi ditolak pengguna.";
+                else if (err.code == 2) errMsg = "Posisi GPS tidak tersedia.";
+                else if (err.code == 3) errMsg = "Waktu pencarian lokasi habis.";
+                
+                showStatus("<i class='fas fa-map-marker-slash'></i> " + errMsg, "error");
+                btnMasuk.disabled = false;
+                btnPulang.disabled = false;
+            }, { enableHighAccuracy: true, timeout: 10000 });
+        } else {
+            showStatus("<i class='fas fa-times'></i> Browser tidak mendukung GPS.", "error");
+            btnMasuk.disabled = false;
+            btnPulang.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
