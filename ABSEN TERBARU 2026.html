@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Crew - Dapur Jinne</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* Gaya dasar tetap sama seperti source 1 */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Open Sans', sans-serif; }
+        body { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(135deg, #E3F2FD 0%, #d1db3c 50%, #FFEBEE 100%); padding-bottom: 20px;}
+        header { text-align: center; padding: 20px; display: flex; align-items: center; justify-content: center; width: 100%; }
+        header h1 { font-size: 22px; font-weight: 700; color: #333; margin-left: 10px; }
+        
+        .card-container { background: #fff; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 95%; max-width: 400px; margin: auto; }
+        
+        /* Navigasi Tab */
+        .tabs { display: flex; margin-bottom: 20px; border-bottom: 2px solid #eee; }
+        .tab { flex: 1; padding: 10px; cursor: pointer; text-align: center; font-weight: bold; color: #888; }
+        .tab.active { color: #FFC107; border-bottom: 2px solid #FFC107; }
+
+        .datetime { text-align: center; margin-bottom: 10px; }
+        .datetime h2 { font-size: 36px; font-weight: 800; color: #333; }
+        
+        .video-container { width: 100%; height: 180px; border-radius: 12px; overflow: hidden; background: #eee; margin-bottom: 15px; border: 2px solid #ddd; }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+        .input-field { display: flex; align-items: center; border: 1px solid #ccc; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        .input-field i { color: #888; margin-right: 10px; width: 20px; }
+        .input-field input, .input-field select { border: none; flex: 1; outline: none; background: transparent; width: 100%; }
+
+        button { border: none; border-radius: 10px; padding: 15px; width: 100%; font-weight: 700; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-masuk { background: #FFC107; color: #000; }
+        .btn-pulang { background: #333; color: #fff; }
+        .btn-register { background: #4CAF50; color: white; }
+
+        .status-area { margin-top: 15px; padding: 10px; border-radius: 8px; font-size: 13px; display: none; }
+        .info { background: #e2e3e5; color: #383d41; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        canvas { display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="background:#FFC107; padding:8px; border-radius:50%; width:45px; height:45px; display:flex; align-items:center; justify-content:center;">🥖</div>
+    <h1>DAPUR JINNE</h1>
+</header>
+
+<div class="card-container">
+    <div class="tabs">
+        <div id="tabAbsen" class="tab active" onclick="switchTab('absen')">ABSENSI</div>
+        <div id="tabDaftar" class="tab" onclick="switchTab('daftar')">REGISTRASI</div>
+    </div>
+
+    <!-- FORM ABSENSI -->
+    <div id="formAbsen">
+        <div class="datetime">
+            <h2 id="clock">00:00:00</h2>
+            <p id="date">Memuat...</p>
+        </div>
+        <div class="video-container">
+            <video id="kamera" autoplay playsinline></video>
+        </div>
+        <div class="input-field">
+            <i class="fas fa-user"></i>
+            <input type="text" id="namaCrew" placeholder="Nama Lengkap">
+        </div>
+        <div class="input-field">
+            <i class="fas fa-store"></i>
+            <input type="text" id="idCrew" placeholder="Outlet & Shift (Contoh: Pettarani - Pagi)">
+        </div>
+        <button id="btnMasuk" class="btn-masuk" onclick="process('Masuk')">ABSEN MASUK</button>
+        <button id="btnPulang" class="btn-pulang" onclick="process('Pulang')">ABSEN PULANG</button>
+    </div>
+
+    <!-- FORM REGISTRASI -->
+    <div id="formDaftar" style="display:none;">
+        <h3 style="margin-bottom:15px; text-align:center;">Daftar Akun Crew</h3>
+        <div class="input-field">
+            <i class="fas fa-id-card"></i>
+            <input type="text" id="regNama" placeholder="Nama Lengkap Sesuai KTP">
+        </div>
+        <div class="input-field">
+            <i class="fas fa-map-marker-alt"></i>
+            <input type="text" id="regOutlet" placeholder="Penempatan Outlet">
+        </div>
+        <div class="input-field">
+            <i class="fas fa-phone"></i>
+            <input type="number" id="regWa" placeholder="Nomor WhatsApp">
+        </div>
+        <button class="btn-register" onclick="registerAccount()">DAFTARKAN AKUN</button>
+        <p style="font-size: 11px; color: #666; margin-top: 10px; text-align: center;">Data akan diverifikasi oleh Admin Dapur Jinne.</p>
+    </div>
+
+    <div id="status" class="status-area"></div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwwhjgDwiN9JKkfnerDDv33RyoNuIBWGsLvuGzQp48mmvvhxMOD2SpA4Mr_c8y2MigRNQ/exec'; // Ganti dengan URL Apps Script Anda
+    const video = document.getElementById('kamera');
+    const canvas = document.getElementById('canvas');
+
+    function switchTab(mode) {
+        document.getElementById('formAbsen').style.display = mode === 'absen' ? 'block' : 'none';
+        document.getElementById('formDaftar').style.display = mode === 'daftar' ? 'block' : 'none';
+        document.getElementById('tabAbsen').classList.toggle('active', mode === 'absen');
+        document.getElementById('tabDaftar').classList.toggle('active', mode === 'daftar');
+        document.getElementById('status').style.display = 'none';
+    }
+
+    function updateClock() {
+        const now = new Date();
+        const opt = { timeZone: 'Asia/Makassar', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' };
+        document.getElementById('clock').innerText = now.toLocaleTimeString('id-ID', opt);
+        document.getElementById('date').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+    }
+    setInterval(updateClock, 1000);
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }).then(s => video.srcObject = s);
+
+    function showStatus(msg, type) {
+        const status = document.getElementById('status');
+        status.className = "status-area " + type;
+        status.innerHTML = msg;
+        status.style.display = "block";
+    }
+
+    // Fungsi Registrasi Baru
+    function registerAccount() {
+        const nama = document.getElementById('regNama').value;
+        const outlet = document.getElementById('regOutlet').value;
+        const wa = document.getElementById('regWa').value;
+
+        if(!nama || !outlet || !wa) { alert("Lengkapi data registrasi!"); return; }
+
+        showStatus("Mendaftarkan akun...", "info");
+
+        fetch(SCRIPT_URL, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'register', nama: nama, outlet: outlet, wa: wa })
+        }).then(() => {
+            showStatus("Registrasi Berhasil! Silahkan kembali ke tab Absensi.", "success");
+            document.getElementById('regNama').value = "";
+        }).catch(() => showStatus("Gagal mendaftar.", "error"));
+    }
+
+    // Fungsi Absensi (Tetap mengacu pada logika source 1)
+    function process(tipe) {
+        const nama = document.getElementById('namaCrew').value;
+        const id = document.getElementById('idCrew').value;
+        if(!nama || !id) { alert("Isi Nama dan Outlet!"); return; }
+
+        showStatus("Memproses Absensi...", "info");
+        
+        // Logika pengambilan foto dan lokasi (Sama dengan kode Anda sebelumnya)
+        // ... (Gunakan fetch yang sama dengan source 1)
+    }
+</script>
+</body>
+</html>
